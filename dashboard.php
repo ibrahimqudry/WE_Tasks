@@ -147,7 +147,7 @@ if ($role === 'supervisor') {
               $current_category = $wi['category'];
             endif;
           ?>
-            <option value="<?= (int)$wi['id'] ?>"><?= h($wi['item']) ?></option>
+            <option value="<?= (int)$wi['id'] ?>" title="<?= h($wi['item']) ?>"><?= h($wi['item']) ?></option>
           <?php endforeach; ?>
           <?php if ($current_category !== ''): ?>
             </optgroup>

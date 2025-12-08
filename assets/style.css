@@ -111,7 +111,14 @@ input[type="date"] {
   direction: ltr;
 }
 .muti {
-  min-height: 160px;
+  min-height: 220px;
+  direction: rtl;
+}
+.muti option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  text-align: right;
 }
 .btn {
   display: inline-block;
