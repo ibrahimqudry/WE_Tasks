@@ -133,26 +133,27 @@ if ($role === 'supervisor') {
       <form method="post">
         <label>التاريخ</label>
         <input type="date" name="work_date" value="<?= date('Y-m-d') ?>" required>
-        <label>الأعمال المنجزة (اختيار متعدد - اضغط Ctrl/Cmd للاختيار المتعدد)</label>
-        <select class="muti" name="work_items[]" multiple required size="15">
-          <?php 
+        <label>الأعمال المنجزة حسب الفئة (اختيار متعدد)</label>
+        <?php 
           $current_category = '';
+          $isFirstCategory = true;
           foreach($work_items as $wi): 
             if ($current_category !== $wi['category']):
               if ($current_category !== ''): ?>
-                </optgroup>
+                </select>
               <?php endif; ?>
-              <optgroup label="<?= h($wi['category']) ?>">
+              <label style="margin-top:12px"><?= h($wi['category']) ?></label>
+              <select class="muti" name="work_items[]" multiple <?= $isFirstCategory ? 'required' : '' ?> size="15">
               <?php 
               $current_category = $wi['category'];
+              $isFirstCategory = false;
             endif;
           ?>
             <option value="<?= (int)$wi['id'] ?>" title="<?= h($wi['item']) ?>"><?= h($wi['item']) ?></option>
           <?php endforeach; ?>
           <?php if ($current_category !== ''): ?>
-            </optgroup>
+            </select>
           <?php endif; ?>
-        </select>
         <div style="margin-top:8px;font-size:12px;color:#6b7280">
           💡 اضغط Ctrl (Windows) أو Cmd (Mac) للاختيار المتعدد
         </div>

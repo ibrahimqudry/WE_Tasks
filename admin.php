@@ -26,8 +26,16 @@ $works = $pdo->query('
         ew.work_date, 
         u.name AS emp_name,
         u.employee_code AS emp_code,
+        u.id AS emp_id,
         GROUP_CONCAT(CONCAT(w.category, ": ", w.item, " (", w.base_grade, ")") SEPARATOR "|||") AS items,
-        SUM(w.base_grade) AS total_grade
+        SUM(w.base_grade) AS total_grade,
+        (
+            SELECT COALESCE(SUM(w2.base_grade),0)
+            FROM employee_work ew2
+            JOIN employee_work_items ewi2 ON ewi2.employee_work_id = ew2.id
+            JOIN work_catalog w2 ON w2.id = ewi2.work_item_id
+            WHERE ew2.employee_id = u.id
+        ) AS cumulative_grade
     FROM employee_work ew 
     JOIN users u ON u.id = ew.employee_id 
     LEFT JOIN employee_work_items ewi ON ewi.employee_work_id = ew.id 
@@ -45,10 +53,16 @@ $grades = $pdo->query('
         sup.employee_code AS sup_code,
         emp.name AS emp_name,
         emp.employee_code AS emp_code,
+        emp.id AS emp_id,
         sg.punctuality, 
         sg.teamwork, 
         sg.communication, 
-        (sg.punctuality + sg.teamwork + sg.communication) AS total_grade
+        (sg.punctuality + sg.teamwork + sg.communication) AS total_grade,
+        (
+            SELECT COALESCE(SUM(sg2.punctuality + sg2.teamwork + sg2.communication), 0)
+            FROM supervisor_grades sg2
+            WHERE sg2.employee_id = emp.id
+        ) AS cumulative_total
     FROM supervisor_grades sg 
     JOIN users sup ON sup.id = sg.supervisor_id 
     JOIN users emp ON emp.id = sg.employee_id 
@@ -119,6 +133,7 @@ $grades = $pdo->query('
           <th>اسم الموظف</th>
           <th>الأعمال المنجزة</th>
           <th>إجمالي الدرجة</th>
+          <th>إجمالي تراكمي</th>
         </tr>
       </thead>
       <tbody>
@@ -151,6 +166,7 @@ $grades = $pdo->query('
                 <?php endif; ?>
               </td>
               <td style="text-align:center;font-weight:bold;font-size:16px;color:#1e3a8a"><?= (int)($w['total_grade'] ?? 0) ?></td>
+              <td style="text-align:center;font-weight:bold;font-size:16px;color:#065f46"><?= (int)($w['cumulative_grade'] ?? 0) ?></td>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>
@@ -174,6 +190,7 @@ $grades = $pdo->query('
           <th>السلوك والتعاون</th>
           <th>المتابعة والمسؤولية</th>
           <th>إجمالي</th>
+          <th>إجمالي تراكمي</th>
         </tr>
       </thead>
       <tbody>
@@ -193,6 +210,7 @@ $grades = $pdo->query('
               <td style="text-align:center"><?= (int)$g['teamwork'] ?></td>
               <td style="text-align:center"><?= (int)$g['communication'] ?></td>
               <td style="text-align:center;font-weight:bold"><?= (int)$g['total_grade'] ?></td>
+              <td style="text-align:center;font-weight:bold;color:#065f46"><?= (int)($g['cumulative_total'] ?? 0) ?></td>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>

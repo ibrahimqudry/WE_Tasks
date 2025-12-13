@@ -9,8 +9,16 @@ $works = $pdo->query('
         ew.work_date, 
         u.employee_code AS emp_code,
         u.name AS emp_name,
+        u.id AS emp_id,
         GROUP_CONCAT(CONCAT(w.category, ": ", w.item, " (", w.base_grade, ")") SEPARATOR "\n") AS items,
-        SUM(w.base_grade) AS total_grade
+        SUM(w.base_grade) AS total_grade,
+        (
+            SELECT COALESCE(SUM(w2.base_grade),0)
+            FROM employee_work ew2
+            JOIN employee_work_items ewi2 ON ewi2.employee_work_id = ew2.id
+            JOIN work_catalog w2 ON w2.id = ewi2.work_item_id
+            WHERE ew2.employee_id = u.id
+        ) AS cumulative_total
     FROM employee_work ew 
     JOIN users u ON u.id = ew.employee_id 
     LEFT JOIN employee_work_items ewi ON ewi.employee_work_id = ew.id 
@@ -30,7 +38,12 @@ $grades = $pdo->query('
         sg.punctuality, 
         sg.teamwork, 
         sg.communication, 
-        (sg.punctuality + sg.teamwork + sg.communication) AS total_grade
+        (sg.punctuality + sg.teamwork + sg.communication) AS total_grade,
+        (
+            SELECT COALESCE(SUM(sg2.punctuality + sg2.teamwork + sg2.communication), 0)
+            FROM supervisor_grades sg2
+            WHERE sg2.employee_id = emp.id
+        ) AS cumulative_total
     FROM supervisor_grades sg 
     JOIN users sup ON sup.id = sg.supervisor_id 
     JOIN users emp ON emp.id = sg.employee_id 
@@ -98,10 +111,10 @@ echo '<Table>' . "\n";
 
 // Title row
 echo '<Row ss:Height="25">' . "\n";
-echo '<Cell ss:StyleID="Title" ss:MergeAcross="4"><Data ss:Type="String">تقرير الأعمال والدرجات - WE Tasks</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Title" ss:MergeAcross="5"><Data ss:Type="String">تقرير الأعمال والدرجات - WE Tasks</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 echo '<Row>' . "\n";
-echo '<Cell ss:StyleID="Title" ss:MergeAcross="4"><Data ss:Type="String">تاريخ التصدير: ' . date('Y-m-d H:i:s') . '</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Title" ss:MergeAcross="5"><Data ss:Type="String">تاريخ التصدير: ' . date('Y-m-d H:i:s') . '</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 echo '<Row></Row>' . "\n";
 
@@ -112,12 +125,13 @@ echo '<Cell ss:StyleID="Header"><Data ss:Type="String">رقم العامل</Data
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">اسم الموظف</Data></Cell>' . "\n";
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">الأعمال المنجزة</Data></Cell>' . "\n";
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">إجمالي الدرجة</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Header"><Data ss:Type="String">إجمالي تراكمي</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 
 // Works data
 if (empty($works)) {
     echo '<Row>' . "\n";
-    echo '<Cell ss:StyleID="Cell" ss:MergeAcross="4"><Data ss:Type="String">لا توجد أعمال مسجلة</Data></Cell>' . "\n";
+    echo '<Cell ss:StyleID="Cell" ss:MergeAcross="5"><Data ss:Type="String">لا توجد أعمال مسجلة</Data></Cell>' . "\n";
     echo '</Row>' . "\n";
 } else {
     foreach ($works as $w) {
@@ -128,6 +142,7 @@ if (empty($works)) {
         $items = str_replace(["\n", "\r"], " | ", $w['items'] ?: 'لا توجد أعمال');
         echo '<Cell ss:StyleID="Cell"><Data ss:Type="String">' . htmlspecialchars($items, ENT_XML1, 'UTF-8') . '</Data></Cell>' . "\n";
         echo '<Cell ss:StyleID="Bold"><Data ss:Type="Number">' . (int)($w['total_grade'] ?? 0) . '</Data></Cell>' . "\n";
+        echo '<Cell ss:StyleID="Bold"><Data ss:Type="Number">' . (int)($w['cumulative_total'] ?? 0) . '</Data></Cell>' . "\n";
         echo '</Row>' . "\n";
     }
 }
@@ -143,10 +158,10 @@ echo '<Table>' . "\n";
 
 // Title row
 echo '<Row ss:Height="25">' . "\n";
-echo '<Cell ss:StyleID="Title" ss:MergeAcross="8"><Data ss:Type="String">التقييمات السلوكية من المشرفين</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Title" ss:MergeAcross="9"><Data ss:Type="String">التقييمات السلوكية من المشرفين</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 echo '<Row>' . "\n";
-echo '<Cell ss:StyleID="Title" ss:MergeAcross="8"><Data ss:Type="String">تاريخ التصدير: ' . date('Y-m-d H:i:s') . '</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Title" ss:MergeAcross="9"><Data ss:Type="String">تاريخ التصدير: ' . date('Y-m-d H:i:s') . '</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 echo '<Row></Row>' . "\n";
 
@@ -161,12 +176,13 @@ echo '<Cell ss:StyleID="Header"><Data ss:Type="String">سرعة الاستجاب
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">السلوك والتعاون</Data></Cell>' . "\n";
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">المتابعة والمسؤولية</Data></Cell>' . "\n";
 echo '<Cell ss:StyleID="Header"><Data ss:Type="String">إجمالي</Data></Cell>' . "\n";
+echo '<Cell ss:StyleID="Header"><Data ss:Type="String">إجمالي تراكمي</Data></Cell>' . "\n";
 echo '</Row>' . "\n";
 
 // Grades data
 if (empty($grades)) {
     echo '<Row>' . "\n";
-    echo '<Cell ss:StyleID="Cell" ss:MergeAcross="8"><Data ss:Type="String">لا توجد تقييمات سلوكية</Data></Cell>' . "\n";
+    echo '<Cell ss:StyleID="Cell" ss:MergeAcross="9"><Data ss:Type="String">لا توجد تقييمات سلوكية</Data></Cell>' . "\n";
     echo '</Row>' . "\n";
 } else {
     foreach ($grades as $g) {
@@ -180,6 +196,7 @@ if (empty($grades)) {
         echo '<Cell ss:StyleID="Cell"><Data ss:Type="Number">' . (int)$g['teamwork'] . '</Data></Cell>' . "\n";
         echo '<Cell ss:StyleID="Cell"><Data ss:Type="Number">' . (int)$g['communication'] . '</Data></Cell>' . "\n";
         echo '<Cell ss:StyleID="Bold"><Data ss:Type="Number">' . (int)$g['total_grade'] . '</Data></Cell>' . "\n";
+        echo '<Cell ss:StyleID="Bold"><Data ss:Type="Number">' . (int)($g['cumulative_total'] ?? 0) . '</Data></Cell>' . "\n";
         echo '</Row>' . "\n";
     }
 }
