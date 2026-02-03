@@ -62,26 +62,6 @@ $grades = $pdo->query('
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>لوحة المسؤول</title>
   <link rel="stylesheet" href="assets/style.css">
-  <style>
-    body{font-family:Tahoma, Arial;background:#f6f7fb;padding:16px;max-width:1600px;margin:0 auto}
-    .top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
-    .card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-    table{width:100%;border-collapse:collapse;font-size:14px}
-    th,td{border:1px solid #e5e7eb;padding:10px;text-align:right}
-    th{background:#f3f4f6;font-weight:600}
-    .btn{padding:8px 12px;background:#dc2626;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;transition:background 0.2s}
-    .btn:hover{background:#b91c1c}
-    .link{padding:8px 12px;background:#2563eb;color:#fff;border:none;border-radius:8px;text-decoration:none;display:inline-block;font-size:14px;transition:background 0.2s}
-    .link:hover{background:#1d4ed8}
-    .msg{margin-top:8px;color:#065f46;background:#d1fae5;padding:8px;border-radius:8px}
-    @media(max-width:768px){
-      body{padding:8px}
-      .card{padding:12px}
-      table{font-size:12px}
-      th,td{padding:6px 4px}
-      .btn,.link{font-size:12px;padding:6px 10px}
-    }
-  </style>
 </head>
 <body>
   <div class="logo">

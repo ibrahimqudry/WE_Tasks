@@ -8,13 +8,20 @@ $name = $_SESSION['name'];
 $code = $_SESSION['employee_code'];
 $user_id = $_SESSION['user_id'];
 
+// Retrieve and clear session messages
+$emp_success = $_SESSION['emp_success'] ?? '';
+$emp_error = $_SESSION['emp_error'] ?? '';
+$sup_success = $_SESSION['sup_success'] ?? '';
+$sup_error = $_SESSION['sup_error'] ?? '';
+
+unset($_SESSION['emp_success'], $_SESSION['emp_error'], $_SESSION['sup_success'], $_SESSION['sup_error']);
+
 // Handle employee work submission
-$emp_success = '';
 if ($role === 'employee' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['work_date'])) {
     $work_date = $_POST['work_date'] ?: date('Y-m-d');
     $items = $_POST['work_items'] ?? [];
     if (!$items) {
-        $emp_success = 'يرجى اختيار الأعمال المنجزة';
+        $_SESSION['emp_error'] = 'يرجى اختيار الأعمال المنجزة';
     } else {
         $pdo->beginTransaction();
         try {
@@ -26,16 +33,17 @@ if ($role === 'employee' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POS
                 $link->execute([$ew_id, (int)$item_id]);
             }
             $pdo->commit();
-            $emp_success = 'تم حفظ الأعمال بنجاح';
+            $_SESSION['emp_success'] = 'تم حفظ الأعمال بنجاح';
         } catch (Exception $e) {
             $pdo->rollBack();
-            $emp_success = 'حدث خطأ أثناء الحفظ: ' . h($e->getMessage());
+            $_SESSION['emp_error'] = 'حدث خطأ أثناء الحفظ: ' . h($e->getMessage());
         }
     }
+    header('Location: dashboard.php');
+    exit;
 }
 
 // Handle supervisor grading submission
-$sup_success = '';
 if ($role === 'supervisor' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['grade_date'])) {
     $grade_date = $_POST['grade_date'] ?: date('Y-m-d');
     $employee_id = (int)($_POST['employee_id'] ?? 0);
@@ -45,12 +53,18 @@ if ($role === 'supervisor' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_P
     $notes = trim($_POST['notes'] ?? '');
 
     if (!$employee_id) {
-        $sup_success = 'يرجى اختيار الموظف';
+        $_SESSION['sup_error'] = 'يرجى اختيار الموظف';
     } else {
-        $stmt = $pdo->prepare('INSERT INTO supervisor_grades (supervisor_id, employee_id, grade_date, punctuality, teamwork, communication, attitude, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-        $stmt->execute([$user_id, $employee_id, $grade_date, $punctuality, $teamwork, $communication, 0, $notes]);
-        $sup_success = 'تم حفظ التقييم السلوكي';
+        try {
+            $stmt = $pdo->prepare('INSERT INTO supervisor_grades (supervisor_id, employee_id, grade_date, punctuality, teamwork, communication, attitude, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$user_id, $employee_id, $grade_date, $punctuality, $teamwork, $communication, 0, $notes]);
+            $_SESSION['sup_success'] = 'تم حفظ التقييم السلوكي';
+        } catch (Exception $e) {
+            $_SESSION['sup_error'] = 'حدث خطأ أثناء الحفظ: ' . h($e->getMessage());
+        }
     }
+    header('Location: dashboard.php');
+    exit;
 }
 
 // Fetch work catalog for employee multi-select (exclude team leader specific grades)
@@ -74,30 +88,6 @@ if ($role === 'supervisor') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>لوحة التحكم</title>
   <link rel="stylesheet" href="assets/style.css">
-  <style>
-    body{font-family:Tahoma, Arial;background:#f6f7fb;padding:16px;max-width:1400px;margin:0 auto}
-    .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .badge{background:#eef2ff;color:#1e3a8a;padding:6px 10px;border-radius:999px;font-size:13px}
-    .grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
-    @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
-    .card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-    .title{font-size:18px;margin-bottom:10px;font-weight:600}
-    label{display:block;margin-top:8px;margin-bottom:6px;font-weight:500}
-    input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
-    .muti{height:180px;min-height:180px}
-    .btn{margin-top:10px;padding:10px 14px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;transition:background 0.2s}
-    .btn:hover{background:#1d4ed8}
-    .success{color:#065f46;background:#d1fae5;padding:8px;border-radius:8px;margin:8px 0}
-    .warn{color:#b45309;background:#fef3c7;padding:8px;border-radius:8px;margin:8px 0}
-    .nav{margin-top:8px}
-    .nav a{color:#2563eb;text-decoration:none;margin-left:8px;font-size:14px}
-    @media(max-width:640px){
-      body{padding:8px}
-      .card{padding:12px}
-      .title{font-size:16px}
-      .muti{height:150px;min-height:150px}
-    }
-  </style>
 </head>
 <body>
   <div class="logo">
@@ -125,15 +115,15 @@ if ($role === 'supervisor') {
     <?php if ($role === 'employee'): ?>
     <div class="card">
       <div class="title">نموذج تسجيل أعمال الموظف</div>
-      <div style="background:#f3f4f6;padding:12px;border-radius:8px;margin-bottom:16px">
+      <div class="info-box">
         <strong>الاسم:</strong> <?= h($name) ?><br>
         <strong>رقم العامل:</strong> <?= h($code) ?>
       </div>
       <?php if($emp_success): ?><div class="success"><?= h($emp_success) ?></div><?php endif; ?>
+      <?php if($emp_error): ?><div class="error"><?= h($emp_error) ?></div><?php endif; ?>
       <form method="post">
         <label>التاريخ</label>
         <input type="date" name="work_date" value="<?= date('Y-m-d') ?>" required>
-        <label>الأعمال المنجزة (اختيار متعدد - اضغط Ctrl/Cmd للاختيار المتعدد)</label>
         <select class="muti" name="work_items[]" multiple required size="15">
           <?php 
           $current_category = '';
@@ -153,9 +143,6 @@ if ($role === 'supervisor') {
             </optgroup>
           <?php endif; ?>
         </select>
-        <div style="margin-top:8px;font-size:12px;color:#6b7280">
-          💡 اضغط Ctrl (Windows) أو Cmd (Mac) للاختيار المتعدد
-        </div>
         <button class="btn" type="submit" style="margin-top:12px">حفظ الأعمال</button>
       </form>
     </div>
@@ -164,11 +151,12 @@ if ($role === 'supervisor') {
     <?php if ($role === 'supervisor'): ?>
     <div class="card">
       <div class="title">تقييم سلوكي للموظفين</div>
-      <div style="background:#f3f4f6;padding:12px;border-radius:8px;margin-bottom:16px">
+      <div class="info-box">
         <strong>الاسم:</strong> <?= h($name) ?><br>
         <strong>رقم المشرف:</strong> <?= h($code) ?>
       </div>
       <?php if($sup_success): ?><div class="success"><?= h($sup_success) ?></div><?php endif; ?>
+      <?php if($sup_error): ?><div class="error"><?= h($sup_error) ?></div><?php endif; ?>
       <?php if(empty($team)): ?><div class="warn">لا توجد قائمة فريق مرتبطة بك حتى الآن.</div><?php endif; ?>
       <form method="post">
         <label>التاريخ</label>
@@ -180,7 +168,7 @@ if ($role === 'supervisor') {
             <option value="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h($m['employee_code']) ?>)</option>
           <?php endforeach; ?>
         </select>
-        <div style="margin-top:16px;padding:12px;background:#fef3c7;border-radius:8px">
+        <div class="section-label">
           <strong>التقييمات السلوكية (1-10):</strong>
         </div>
         <label>سرعة الاستجابة والالتزام بالتواجد أثناء فترات الأزمات (1-10)</label>
@@ -243,5 +231,95 @@ if ($role === 'supervisor') {
       <?php endif; ?>
     </div>
   </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const multiSelects = document.querySelectorAll('.muti');
+      
+      multiSelects.forEach(select => {
+        if (select.closest('.multiselect')) return;
+
+        select.style.display = 'none';
+        select.removeAttribute('required'); 
+        
+        const wrapper = document.createElement('div');
+        wrapper.className = 'multiselect';
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.appendChild(select);
+        
+        const selectBox = document.createElement('div');
+        selectBox.className = 'select-box';
+        selectBox.textContent = 'اختر الأعمال المنجزة...';
+        wrapper.appendChild(selectBox);
+        
+        const container = document.createElement('div');
+        container.className = 'options-container';
+        wrapper.appendChild(container);
+        
+        function createOption(option) {
+            const label = document.createElement('label');
+            label.className = 'option-item';
+            if (option.title) label.title = option.title;
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = option.value;
+            if (option.selected) checkbox.checked = true;
+            
+            const text = document.createElement('span');
+            text.textContent = option.text;
+            
+            label.appendChild(checkbox);
+            label.appendChild(text);
+            container.appendChild(label);
+            
+            checkbox.addEventListener('change', () => {
+                option.selected = checkbox.checked;
+                updateLabel();
+            });
+        }
+
+        Array.from(select.children).forEach(child => {
+            if (child.tagName === 'OPTGROUP') {
+                const groupLabel = document.createElement('div');
+                groupLabel.className = 'optgroup-label';
+                groupLabel.textContent = child.label;
+                container.appendChild(groupLabel);
+                Array.from(child.children).forEach(createOption);
+            } else if (child.tagName === 'OPTION') {
+                createOption(child);
+            }
+        });
+        
+        function updateLabel() {
+            const count = Array.from(select.selectedOptions).length;
+            if (count === 0) {
+                selectBox.textContent = 'اختر الأعمال المنجزة...';
+                selectBox.style.color = '#6b7280';
+            } else {
+                selectBox.textContent = count + ' أعمال محددة';
+                selectBox.style.color = '#000';
+            }
+        }
+        
+        updateLabel();
+        
+        selectBox.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.options-container.active').forEach(el => {
+                if (el !== container) el.classList.remove('active');
+            });
+            container.classList.toggle('active');
+        });
+
+        wrapper.addEventListener('click', (e) => e.stopPropagation());
+      });
+
+      document.addEventListener('click', () => {
+          document.querySelectorAll('.options-container.active').forEach(el => {
+              el.classList.remove('active');
+          });
+      });
+    });
+  </script>
 </body>
 </html>
