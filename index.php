@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="card card-center">
         <div class="logo">
             <a href="index.php">
-                <div class="logo-text">WE</div>
+                <img src="assets/logo.png" alt="WE Logo" class="logo-image">
                 <div class="logo-subtitle">نظام المهام والدرجات</div>
             </a>
         </div>

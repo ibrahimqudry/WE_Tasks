@@ -279,6 +279,12 @@ textarea:focus {
   margin-bottom: 30px;
   padding: 20px 0;
 }
+.logo-image {
+  max-height: 80px;
+  width: auto;
+  display: block;
+  margin: 0 auto 8px auto;
+}
 .logo-text {
   font-size: 2.5rem;
   font-weight: 800;

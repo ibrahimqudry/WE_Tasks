@@ -92,7 +92,7 @@ if ($role === 'supervisor') {
 <body>
   <div class="logo">
     <a href="index.php">
-      <div class="logo-text">WE</div>
+      <img src="assets/logo.png" alt="WE Logo" class="logo-image">
       <div class="logo-subtitle">نظام المهام والدرجات</div>
     </a>
   </div>
