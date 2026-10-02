@@ -2,6 +2,9 @@
 CREATE DATABASE IF NOT EXISTS we_tasks CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE we_tasks;
 
+-- Ensure UTF-8 encoding for Arabic text
+--SET NAMES utf8mb4;
+
 DROP TABLE IF EXISTS supervisor_grades;
 DROP TABLE IF EXISTS employee_work_items;
 DROP TABLE IF EXISTS employee_work;
@@ -11,20 +14,20 @@ DROP TABLE IF EXISTS users;
 CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   employee_code VARCHAR(32) NOT NULL UNIQUE,
-  name VARCHAR(255) NOT NULL,
+  name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   role ENUM('employee','supervisor','admin') NOT NULL,
   username VARCHAR(64) NOT NULL UNIQUE,
   password VARCHAR(128) NOT NULL,
   supervisor_id INT NULL,
   CONSTRAINT fk_supervisor FOREIGN KEY (supervisor_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE work_catalog (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  item VARCHAR(255) NOT NULL,
-  category VARCHAR(128) NOT NULL,
+  item VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  category VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   base_grade INT NOT NULL DEFAULT 10
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE employee_work (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -32,7 +35,7 @@ CREATE TABLE employee_work (
   work_date DATE NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_emp_work_user FOREIGN KEY (employee_id) REFERENCES users(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE employee_work_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -40,7 +43,7 @@ CREATE TABLE employee_work_items (
   work_item_id INT NOT NULL,
   CONSTRAINT fk_ewi_work FOREIGN KEY (employee_work_id) REFERENCES employee_work(id) ON DELETE CASCADE,
   CONSTRAINT fk_ewi_item FOREIGN KEY (work_item_id) REFERENCES work_catalog(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE supervisor_grades (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -51,17 +54,17 @@ CREATE TABLE supervisor_grades (
   teamwork TINYINT NOT NULL,
   communication TINYINT NOT NULL,
   attitude TINYINT NOT NULL,
-  notes TEXT NULL,
+  notes TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_grade_supervisor FOREIGN KEY (supervisor_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_grade_employee FOREIGN KEY (employee_id) REFERENCES users(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Admin user
 INSERT INTO users (employee_code, name, role, username, password) VALUES
 ('ADMIN','Administrator','admin','admin','admin015');
 
--- Supervisors (Team Leads) - must be inserted first with random passwords
+-- Supervisors (Team Leads)
 INSERT INTO users (employee_code, name, role, username, password) VALUES
 ('106964','محمد عبد الصبور عبده','supervisor','106964','we847'),
 ('106096','م روماني جوزيف محروس','supervisor','106096','we392'),
@@ -71,7 +74,7 @@ INSERT INTO users (employee_code, name, role, username, password) VALUES
 ('109259','م مصطفى رشاد علي','supervisor','109259','we961'),
 ('106961','م محمد سلامة محمد','supervisor','106961','we273');
 
--- Insert all employees first (without supervisor_id) with random passwords
+-- Insert all employees
 INSERT INTO users (employee_code, name, role, username, password) VALUES
 -- Employees under Supervisor 106964 (محمد عبد الصبور عبده)
 ('95261','عبد الحميد محمد محمود أحمد','employee','95261','we124'),
@@ -118,37 +121,29 @@ INSERT INTO users (employee_code, name, role, username, password) VALUES
 ('109932','ناصر أنور مرزوق بلال','employee','109932','we818'),
 ('109924','محمد إسماعيل عبد الحميد جبريل','employee','109924','we919');
 
--- Now update supervisor_id for each group
--- Employees under Supervisor 106964 (محمد عبد الصبور عبده)
+-- Update supervisor_id
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='106964' LIMIT 1)
 WHERE employee_code IN ('95261','109931','110609','83460','113197','103574','73778','83327','83459');
 
--- Employees under Supervisor 106096 (م روماني جوزيف محروس)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='106096' LIMIT 1)
 WHERE employee_code IN ('105530','109925','103575','110414','83351');
 
--- Employees under Supervisor 114463 (م مصطفى عادل مصطفى)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='114463' LIMIT 1)
 WHERE employee_code IN ('83376','113198','104471','111822','103426');
 
--- Employees under Supervisor 106126 (محمد احمد نور الدين)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='106126' LIMIT 1)
 WHERE employee_code IN ('106122','109923','109930','106124','83321','106129');
 
--- Employees under Supervisor 106125 (أحمد محمد شكرى عبدالخالق)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='106125' LIMIT 1)
 WHERE employee_code IN ('106123','112087','106121','83318');
 
--- Employees under Supervisor 109259 (م مصطفى رشاد علي)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='109259' LIMIT 1)
 WHERE employee_code IN ('109922','109927','83320');
 
--- Employees under Supervisor 106961 (م محمد سلامة محمد)
 UPDATE users SET supervisor_id = (SELECT id FROM users WHERE employee_code='106961' LIMIT 1)
 WHERE employee_code IN ('105408','106960','109921','109932','109924');
 
--- Seed work catalog with all tasks from the task sheet
--- اعمال نحاس (Copper works)
+-- Seed work catalog
 INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('اصلاح من (2-1) اعطال الشبكة الارضية النحاسية بالقياسات او التنمير وبدون اعمال لحامات','اعمال نحاس',6),
 ('اصلاح من (5-3) اعطال الشبكة الارضية النحاسية بالقياسات او التنمير وبدون اعمال لحامات','اعمال نحاس',10),
@@ -166,7 +161,6 @@ INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('اختبار اعمال روتين تست عزل واستمراريه لخطوط النحاس رئيسي وثانوى','اعمال نحاس',5),
 ('اعمال تنمير','اعمال نحاس',6);
 
--- اعمال فايبر (Fiber works)
 INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('تجميع وتحديث بيانات ووضع وتعديل الشيتات داخل الباسيفات او ال MMR','اعمال فايبر',4),
 ('ترکیب دائره او برج محمول او تحول رقمى عن طريق تجربه المسار في السنترال والباسيف وتسليم عند العميل','اعمال فايبر',6),
@@ -187,7 +181,6 @@ INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('استلام وقياسات على اعمال الروتين تست واختبارات الخطوط من الشركة المنفذة فقد استمراريه ) بنسبة 100% من الفرعات لاعمال الصيانه ورفع الكفاءة','اعمال فايبر',10),
 ('استلام بوكسيات صواعد FTTH شامل التجربه وبالدور الواحد','اعمال فايبر',8);
 
--- اشرافية وادارية (Supervisory and administrative)
 INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('عمل المعاينات باشكالها','اشرافية وادارية',5),
 ('مأموريات لصرف المهمات واستخراج التصاريح','اشرافية وادارية',5),
@@ -200,10 +193,7 @@ INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('مراجعة مستخلصات','اشرافية وادارية',10),
 ('مرور مع التفتيش','اشرافية وادارية',5);
 
--- درجات تخص تيم ليدر المجموعة (Team leader specific grades) - Only for supervisors
 INSERT INTO work_catalog (item, category, base_grade) VALUES
 ('سرعة الاستجابة والالتزام بالتواجد اثناء فترات الازمات اتلافات - سرقات)','درجات تخص تيم ليدر المجموعة',10),
 ('السلوك الجيد والبناء والتعاون مع الزملاء بالقسم والدعم','درجات تخص تيم ليدر المجموعة',10),
 ('المتابعة والتنسيق والتفكير وتحمل المسؤولية لادارة عمليات اليوم','درجات تخص تيم ليدر المجموعة',10);
-
--- Done
